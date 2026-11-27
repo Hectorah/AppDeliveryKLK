@@ -42,7 +42,10 @@ class AppRouter {
         ),
         GoRoute(
           path: '/',
-          builder: (context, state) => const HomeShell(),
+          builder: (context, state) {
+            final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+            return HomeShell(initialTab: tab.clamp(0, 3));
+          },
           routes: [
             GoRoute(
               path: 'delivery/:id',

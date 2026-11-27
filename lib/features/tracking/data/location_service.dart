@@ -24,6 +24,7 @@ class LocationPoint {
 abstract class LocationService {
   Stream<LocationPoint> get stream;
   Future<bool> ensurePermissions();
+  Future<LocationPoint?> getCurrentLocation();
   Future<void> startTracking({int? intervalSeconds});
   Future<void> stopTracking();
 }
@@ -37,6 +38,16 @@ class MockLocationService implements LocationService {
 
   @override
   Future<bool> ensurePermissions() async => true;
+
+  @override
+  Future<LocationPoint?> getCurrentLocation() async => LocationPoint(
+        lat: 10.4822102,
+        lng: -66.8624729,
+        heading: 90,
+        speed: 25.0,
+        accuracy: 6.0,
+        timestamp: DateTime.now(),
+      );
 
   @override
   Future<void> startTracking({int? intervalSeconds}) async {
@@ -77,6 +88,43 @@ class GeolocatorLocationService implements LocationService {
     }
     return permission == LocationPermission.always ||
         permission == LocationPermission.whileInUse;
+  }
+
+  @override
+  Future<LocationPoint?> getCurrentLocation() async {
+    try {
+      final ok = await ensurePermissions();
+      if (!ok) return null;
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 4),
+        ),
+      );
+      return LocationPoint(
+        lat: pos.latitude,
+        lng: pos.longitude,
+        heading: pos.heading,
+        speed: pos.speed >= 0 ? pos.speed * 3.6 : null,
+        accuracy: pos.accuracy,
+        timestamp: pos.timestamp,
+      );
+    } catch (_) {
+      try {
+        final last = await Geolocator.getLastKnownPosition();
+        if (last == null) return null;
+        return LocationPoint(
+          lat: last.latitude,
+          lng: last.longitude,
+          heading: last.heading,
+          speed: last.speed >= 0 ? last.speed * 3.6 : null,
+          accuracy: last.accuracy,
+          timestamp: last.timestamp,
+        );
+      } catch (_) {
+        return null;
+      }
+    }
   }
 
   LocationSettings _buildSettings(int intervalSec) {

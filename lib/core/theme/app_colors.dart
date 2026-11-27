@@ -19,6 +19,16 @@ class AppColors {
   static const Color surface = Colors.white;
   static const Color surfaceAlt = Color(0xFFF1F5F9);
 
+  // Dark Mode palette
+  static const Color darkBackground = Color(0xFF0B1120);
+  static const Color darkSurface = Color(0xFF131C31);
+  static const Color darkSurfaceAlt = Color(0xFF1E293B);
+  static const Color darkBorder = Color(0xFF26334D);
+  static const Color darkInk = Color(0xFFF8FAFC);
+  static const Color darkSlate = Color(0xFFCBD5E1);
+  static const Color darkMuted = Color(0xFF94A3B8);
+  static const Color darkPrimary = Color(0xFF3B82F6);
+
   static const Color success = Color(0xFF10B981);
   static const Color successSoft = Color(0xFFECFDF5);
   static const Color warning = Color(0xFFF59E0B);

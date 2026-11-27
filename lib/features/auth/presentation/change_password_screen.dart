@@ -14,7 +14,6 @@ class ChangePasswordScreen extends StatefulWidget {
 }
 
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
-  final _currentCtrl = TextEditingController();
   final _newCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   bool _obscure = true;
@@ -22,23 +21,26 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   void dispose() {
-    _currentCtrl.dispose();
     _newCtrl.dispose();
     _confirmCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    final current = _currentCtrl.text;
+    final session = context.read<SessionController>();
     final next = _newCtrl.text;
     final confirm = _confirmCtrl.text;
 
-    if (current.isEmpty) {
-      setState(() => _error = 'Ingresa la contraseña temporal actual.');
+    if (next.isEmpty) {
+      setState(() => _error = 'Ingresa la nueva contraseña.');
       return;
     }
-    if (next.length < 6) {
-      setState(() => _error = 'La nueva contraseña debe tener al menos 6 caracteres.');
+    if (next.length < 4) {
+      setState(() => _error = 'La nueva contraseña debe tener al menos 4 caracteres.');
+      return;
+    }
+    if (confirm.isEmpty) {
+      setState(() => _error = 'Confirma la nueva contraseña.');
       return;
     }
     if (next != confirm) {
@@ -48,10 +50,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
     setState(() => _error = null);
     try {
-      await context.read<SessionController>().changePassword(
-            currentPassword: current,
-            newPassword: next,
-          );
+      await session.changePassword(
+        currentPassword: session.lastLoginPassword,
+        newPassword: next,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString().replaceFirst('StateError: ', ''));
@@ -92,34 +94,32 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Por seguridad, actualiza la contraseña temporal que te asignó el administrador antes de comenzar tus entregas.',
+                  'Por seguridad, actualiza la contraseña temporal antes de comenzar tus entregas.',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 20),
                 TextField(
-                  controller: _currentCtrl,
-                  obscureText: _obscure,
-                  decoration: const InputDecoration(
-                    labelText: 'Contraseña temporal actual',
-                    prefixIcon: Icon(Icons.lock_outline_rounded),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
                   controller: _newCtrl,
                   obscureText: _obscure,
+                  maxLength: 64,
+                  textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
-                    labelText: 'Nueva contraseña (mín. 6 caracteres)',
+                    labelText: 'Nueva contraseña (mín. 4 caracteres)',
                     prefixIcon: Icon(Icons.vpn_key_outlined),
+                    counterText: '',
                   ),
                 ),
                 const SizedBox(height: 14),
                 TextField(
                   controller: _confirmCtrl,
                   obscureText: _obscure,
+                  maxLength: 64,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => loading ? null : _submit(),
                   decoration: InputDecoration(
                     labelText: 'Confirmar nueva contraseña',
                     prefixIcon: const Icon(Icons.check_circle_outline),
+                    counterText: '',
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => _obscure = !_obscure),
                       icon: Icon(

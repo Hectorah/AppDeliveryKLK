@@ -41,10 +41,16 @@ class TokenStorage {
   static const _tokenKey = 'auth_token';
   static const _refreshKey = 'refresh_token';
   static const _tenantKey = 'tenant_config';
+  static const _themeModeKey = 'theme_mode_pref';
 
   final FlutterSecureStorage _storage;
 
   const TokenStorage([this._storage = const FlutterSecureStorage()]);
+
+  Future<void> saveThemeMode(String mode) =>
+      _storage.write(key: _themeModeKey, value: mode);
+
+  Future<String?> readThemeMode() => _storage.read(key: _themeModeKey);
 
   Future<void> saveToken(String token) =>
       _storage.write(key: _tokenKey, value: token);

@@ -55,6 +55,9 @@ class SessionController extends ChangeNotifier {
   String tiendaId = '';
   String codigoTienda = '';
   String? token;
+  String _lastLoginPassword = '';
+
+  String get lastLoginPassword => _lastLoginPassword;
 
   Future<void> init() async {
     linkedTenant = await _tokenStorage.readTenant();
@@ -116,6 +119,7 @@ class SessionController extends ChangeNotifier {
       }
 
       final session = await _authRepository.login(user: user, password: password);
+      _lastLoginPassword = password;
       _applySession(session);
       await _postLoginConnect(session);
     } catch (e) {
@@ -139,6 +143,7 @@ class SessionController extends ChangeNotifier {
         currentPassword: currentPassword,
         newPassword: newPassword,
       );
+      _lastLoginPassword = newPassword;
       requiresPasswordChange = false;
     } catch (e) {
       error = e.toString().replaceFirst('StateError: ', '');
@@ -182,6 +187,7 @@ class SessionController extends ChangeNotifier {
     isLoggedIn = false;
     requiresPasswordChange = false;
     token = null;
+    _lastLoginPassword = '';
     notifyListeners();
   }
 
@@ -192,6 +198,7 @@ class SessionController extends ChangeNotifier {
     isLoggedIn = false;
     requiresPasswordChange = false;
     token = null;
+    _lastLoginPassword = '';
     notifyListeners();
   }
 

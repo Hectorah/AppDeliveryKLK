@@ -29,6 +29,29 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  String _friendlyError(Object e) {
+    final raw = e.toString().replaceFirst('StateError: ', '').replaceFirst('Exception: ', '').trim();
+    final lower = raw.toLowerCase();
+    if (lower.contains('socketexception') || lower.contains('failed host lookup') || lower.contains('network')) {
+      return 'No se pudo conectar. Verifica tu conexión e intenta nuevamente.';
+    }
+    if (lower.contains('timeout')) {
+      return 'La solicitud tardó demasiado. Intenta nuevamente.';
+    }
+    if (lower.contains('401') || lower.contains('credencial') || lower.contains('contraseña incorrect') || lower.contains('password')) {
+      return 'Correo o contraseña incorrectos.';
+    }
+    if (lower.contains('404')) {
+      return 'No se encontró el servicio solicitado. Verifica la configuración de la tienda.';
+    }
+    if (lower.contains('500') || lower.contains('servidor')) {
+      return 'Ocurrió un problema en el servidor. Intenta más tarde.';
+    }
+    if (raw.isEmpty) return 'Ocurrió un error inesperado. Intenta nuevamente.';
+    if (raw.length > 140) return 'No se pudo completar la acción. Intenta nuevamente.';
+    return raw;
+  }
+
   Future<void> _openLinkTenantDialog() async {
     final ctrl = TextEditingController(
       text: context.read<SessionController>().linkedTenant?.codigoTienda ?? '',
@@ -42,14 +65,14 @@ class _LoginScreenState extends State<LoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Ingresa el código de tu empresa (ej. newmarket) o pega el código del QR generado por tu administrador.',
+              'Ingresa la clave generada por tu administrador para vincular tu tienda.',
             ),
             const SizedBox(height: 12),
             TextField(
               controller: ctrl,
               autofocus: true,
               decoration: const InputDecoration(
-                labelText: 'Código de tienda o payload QR',
+                labelText: 'Clave de tienda',
                 prefixIcon: Icon(Icons.storefront_outlined),
               ),
             ),
@@ -80,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString().replaceFirst('StateError: ', ''));
+      setState(() => _error = _friendlyError(e));
     }
   }
 
@@ -94,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final user = _userCtrl.text.trim();
     final password = _passCtrl.text;
     if (user.isEmpty || password.isEmpty) {
-      setState(() => _error = 'Ingresa tu correo/teléfono y contraseña.');
+      setState(() => _error = 'Ingresa tu correo y contraseña.');
       return;
     }
 
@@ -103,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await sessionCtrl.login(user: user, password: password);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString().replaceFirst('StateError: ', ''));
+      setState(() => _error = _friendlyError(e));
     }
   }
 
@@ -241,7 +264,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         Text(
                                           tenant != null
                                               ? 'Código: ${tenant.codigoTienda} · Tocar para cambiar'
-                                              : 'Ingresa código o QR de tu empresa',
+                                              : 'Ingresa la clave generada por tu administrador',
                                           style: Theme.of(context).textTheme.bodySmall,
                                         ),
                                       ],
@@ -253,7 +276,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 20),
-                          Text('Iniciar sesión', style: Theme.of(context).textTheme.titleLarge),
+                          Text(
+                            'Iniciar sesión',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             'Usa las credenciales creadas por tu tienda.',
@@ -266,7 +293,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             maxLength: 80,
                             textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
-                              labelText: 'Correo o teléfono',
+                              labelText: 'Correo',
                               prefixIcon: Icon(Icons.person_outline_rounded),
                               counterText: '',
                             ),
@@ -292,7 +319,31 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           if (_error != null) ...[
                             const SizedBox(height: 12),
-                            Text(_error!, style: const TextStyle(color: AppColors.danger)),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: AppColors.danger.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.danger.withValues(alpha: 0.25)),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 20),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _error!,
+                                      style: const TextStyle(color: AppColors.danger, fontSize: 13),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => setState(() => _error = null),
+                                    child: const Icon(Icons.close_rounded, color: AppColors.danger, size: 18),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
                           const SizedBox(height: 20),
                           ElevatedButton(

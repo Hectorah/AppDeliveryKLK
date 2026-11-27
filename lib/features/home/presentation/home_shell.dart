@@ -10,21 +10,31 @@ import '../../delivery/presentation/rides_history_screen.dart';
 import '../../profile/presentation/profile_screen.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.initialTab = 0});
+  final int initialTab;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
+  late int _index;
 
   @override
   void initState() {
     super.initState();
+    _index = widget.initialTab.clamp(0, 3);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<DeliveryController>().refresh();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != oldWidget.initialTab) {
+      _index = widget.initialTab.clamp(0, 3);
+    }
   }
 
   @override
@@ -41,56 +51,60 @@ class _HomeShellState extends State<HomeShell> {
     const titles = ['Entregas', 'Ruta activa', 'Carreras', 'Perfil'];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_index == 0) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: Image.asset(
-                      'assets/logo/delivery.png',
-                      width: 28,
-                      height: 28,
-                      fit: BoxFit.contain,
-                    ),
+      appBar: _index == 1
+          ? null
+          : AppBar(
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_index == 0) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.asset(
+                            'assets/logo/delivery.png',
+                            width: 28,
+                            height: 28,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Text(titles[_index]),
+                    ],
                   ),
-                  const SizedBox(width: 8),
+                  Text(
+                    session.storeName,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ],
-                Text(titles[_index]),
-              ],
-            ),
-            Text(
-              session.storeName,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Row(
-              children: [
-                Text(
-                  delivery.isOnline ? 'En línea' : 'Offline',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: delivery.isOnline ? AppColors.success : AppColors.muted,
-                        fontWeight: FontWeight.w600,
+              ),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Row(
+                    children: [
+                      Text(
+                        delivery.isOnline ? 'En línea' : 'Offline',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: delivery.isOnline
+                                  ? AppColors.success
+                                  : AppColors.muted,
+                              fontWeight: FontWeight.w600,
+                            ),
                       ),
-                ),
-                Switch.adaptive(
-                  value: delivery.isOnline,
-                  activeThumbColor: AppColors.success,
-                  onChanged: delivery.setOnline,
+                      Switch.adaptive(
+                        value: delivery.isOnline,
+                        activeThumbColor: AppColors.success,
+                        onChanged: delivery.setOnline,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,

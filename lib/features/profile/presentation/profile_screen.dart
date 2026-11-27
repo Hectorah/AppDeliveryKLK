@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../auth/presentation/session_controller.dart';
-import '../../delivery/presentation/delivery_controller.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -11,7 +11,9 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
-    final delivery = context.watch<DeliveryController>();
+    final themeCtrl = context.watch<ThemeController>();
+    final isDark = themeCtrl.isDarkEffective(context);
+    final platformBrightness = MediaQuery.platformBrightnessOf(context);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -56,17 +58,6 @@ class ProfileScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         _Card(
-          child: SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            value: delivery.isOnline,
-            activeThumbColor: AppColors.success,
-            title: const Text('Disponibilidad'),
-            subtitle: Text(delivery.isOnline ? 'En línea para recibir entregas' : 'No disponible'),
-            onChanged: delivery.setOnline,
-          ),
-        ),
-        const SizedBox(height: 12),
-        _Card(
           child: Column(
             children: [
               _Tile(icon: Icons.phone_outlined, label: 'Teléfono', value: session.phone),
@@ -77,20 +68,56 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         _Card(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Preparado para integración', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Text(
-                'Esta versión es un MVP visual con datos mock. La capa de servicios queda lista para conectar REST, Socket.io, FCM y GPS background en las siguientes fases.',
-                style: Theme.of(context).textTheme.bodyMedium,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  'Apariencia',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                secondary: Icon(
+                  Icons.brightness_auto_rounded,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                title: const Text('Usar tema del teléfono'),
+                subtitle: Text(
+                  'Se ajusta automático a modo claro u oscuro',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                value: themeCtrl.followSystem,
+                onChanged: (v) => themeCtrl.setFollowSystem(
+                  v,
+                  platformBrightness: platformBrightness,
+                ),
+              ),
+              const Divider(),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                secondary: Icon(
+                  isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                title: const Text('Modo oscuro'),
+                subtitle: Text(
+                  themeCtrl.followSystem
+                      ? (isDark ? 'Activo según el teléfono' : 'Claro según el teléfono')
+                      : (isDark ? 'Modo oscuro activado' : 'Modo claro activado'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                value: isDark,
+                onChanged: themeCtrl.toggleDarkMode,
               ),
             ],
           ),
         ),
+
         const SizedBox(height: 20),
         OutlinedButton.icon(
           onPressed: () async {
@@ -131,12 +158,13 @@ class _Card extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: child,
     );
@@ -152,7 +180,7 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: AppColors.primary),
+        Icon(icon, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

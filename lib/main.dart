@@ -6,6 +6,7 @@ import 'app.dart';
 import 'core/config/app_env.dart';
 import 'core/network/api_client.dart';
 import 'core/network/token_storage.dart';
+import 'core/theme/theme_controller.dart';
 import 'features/auth/data/api_auth_repository.dart';
 import 'features/auth/data/mock_auth_repository.dart';
 import 'features/auth/data/tenant_discovery_service.dart';
@@ -24,6 +25,8 @@ Future<void> main() async {
   await initializeDateFormatting('es');
 
   const tokenStorage = TokenStorage();
+  final themeController = ThemeController(tokenStorage);
+  await themeController.init();
   final apiClient = ApiClient(tokenStorage: tokenStorage);
   final tenantDiscovery = TenantDiscoveryService();
 
@@ -65,10 +68,12 @@ Future<void> main() async {
         Provider<TrackingSocketService>.value(value: trackingSocket),
         Provider<LocationService>.value(value: locationService),
         Provider<PushService>.value(value: pushService),
+        ChangeNotifierProvider<ThemeController>.value(value: themeController),
         ChangeNotifierProvider<SessionController>.value(value: sessionController),
         ChangeNotifierProvider(
           create: (_) => DeliveryController(
             deliveryRepository,
+            tokenStorage: tokenStorage,
             locationService: locationService,
             trackingSocket: trackingSocket,
           ),
