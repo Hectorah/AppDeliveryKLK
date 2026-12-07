@@ -167,6 +167,7 @@ class DeliveryChatMessage {
   });
 
   bool get isFromDriver => emisorTipo.toUpperCase() == 'REPARTIDOR';
+  bool get isSystem => emisorTipo.toUpperCase() == 'SISTEMA';
 
   factory DeliveryChatMessage.fromMap(Map<String, dynamic> map) {
     return DeliveryChatMessage(

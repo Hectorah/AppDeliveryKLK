@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -30,12 +32,17 @@ class ActiveMapScreen extends StatefulWidget {
 
 class _ActiveMapScreenState extends State<ActiveMapScreen>
     with SingleTickerProviderStateMixin {
+  final GlobalKey _mapKey = GlobalKey();
   final MapController _mapController = MapController();
   late final AnimationController _animCtrl;
+  StreamSubscription<CompassEvent>? _compassSub;
 
   LatLng? _prevPos;
   LatLng? _targetPos;
   LatLng? _currentPos;
+  LatLng? _latestDriverPos;
+  double? _latestSpeedKmh;
+  double? _lastCompassHeading;
   double _prevHeading = 0;
   double _targetHeading = 0;
   double _currentHeading = 0;
@@ -74,17 +81,48 @@ class _ActiveMapScreenState extends State<ActiveMapScreen>
 
           // Navegación en 3ra persona: cámara adelantada mirando rumbo al destino
           if (_followDriverMode && mounted) {
-            final isEnCamino =
-                context.read<DeliveryController>().enCaminoDelivery != null;
-            if (isEnCamino) {
-              _moveThirdPersonCamera(nextPos, nextHeading);
-            }
+            _moveThirdPersonCamera(nextPos, nextHeading);
           }
         });
+
+    _startCompassListener();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<DeliveryController>().ensureRoutePreview(force: true);
     });
+  }
+
+  void _startCompassListener() {
+    try {
+      _compassSub = FlutterCompass.events?.listen(
+        (event) {
+          final raw = event.heading;
+          if (!mounted || raw == null || raw.isNaN) return;
+          final deg = (raw + 360) % 360;
+          _lastCompassHeading = deg;
+
+          // Si está detenido o moviéndose despacio, la brújula gira el mapa 3D en 360°
+          if ((_latestSpeedKmh ?? 0) >= 12.0) return;
+
+          var diff = ((deg - _currentHeading + 540) % 360) - 180;
+          if (diff < -180) diff += 360;
+          if (diff.abs() < 2.5) return;
+
+          final smoothHeading = interpolateShortestAngle(_currentHeading, deg, 0.45);
+          if (!_animCtrl.isAnimating) {
+            setState(() => _currentHeading = smoothHeading);
+            if (_followDriverMode && _latestDriverPos != null) {
+              _moveThirdPersonCamera(_latestDriverPos!, smoothHeading);
+            }
+          } else {
+            _targetHeading = deg;
+          }
+        },
+        onError: (_) {},
+      );
+    } catch (_) {
+      // Dispositivo o plataforma sin sensor de brújula
+    }
   }
 
   void _moveThirdPersonCamera(LatLng driverPos, double heading) {
@@ -101,10 +139,14 @@ class _ActiveMapScreenState extends State<ActiveMapScreen>
     double? gpsHeading,
     List<LatLng> route,
   ) {
+    if ((_latestSpeedKmh ?? 0) < 12.0 && _lastCompassHeading != null) {
+      return _lastCompassHeading!;
+    }
     if (gpsHeading != null && gpsHeading > 0) return gpsHeading;
     if (prevPos != null && haversineMeters(prevPos, from) > 3) {
       return calculateBearing(prevPos, from);
     }
+    if (_lastCompassHeading != null) return _lastCompassHeading!;
     // Si la moto está detenida o recién inicia, alinea hacia el siguiente tramo de la ruta
     for (final pt in route) {
       if (haversineMeters(from, pt) > 12) {
@@ -127,7 +169,7 @@ class _ActiveMapScreenState extends State<ActiveMapScreen>
     final heading = _resolveNavigationHeading(next, prev, gpsHeading, route);
 
     if (movedMeters < 1.2) {
-      if (isEnCamino && _followDriverMode && (heading - _currentHeading).abs() > 8) {
+      if (_followDriverMode && (heading - _currentHeading).abs() > 6) {
         _currentHeading = heading;
         _moveThirdPersonCamera(prev, heading);
       }
@@ -152,6 +194,7 @@ class _ActiveMapScreenState extends State<ActiveMapScreen>
           CameraFit.bounds(
             bounds: LatLngBounds.fromPoints(pts),
             padding: const EdgeInsets.fromLTRB(40, 120, 40, 180),
+            maxZoom: 17.0,
           ),
         );
       } catch (_) {}
@@ -249,6 +292,7 @@ class _ActiveMapScreenState extends State<ActiveMapScreen>
 
   @override
   void dispose() {
+    _compassSub?.cancel();
     _animCtrl.dispose();
     super.dispose();
   }
@@ -290,6 +334,8 @@ class _ActiveMapScreenState extends State<ActiveMapScreen>
     final customer = LatLng(delivery.customer.lat, delivery.customer.lng);
 
     final driver = _currentPos ?? rawDriver;
+    _latestDriverPos = driver;
+    _latestSpeedKmh = livePt?.speed;
     final fullRoute = controller.activeRoutePoints;
     final remaining = fullRoute.length >= 2
         ? trimRemainingPolyline(driver, fullRoute)
@@ -322,7 +368,7 @@ class _ActiveMapScreenState extends State<ActiveMapScreen>
       }
     }
 
-    final isThirdPersonNav = isEnCamino && _followDriverMode;
+    final isThirdPersonNav = _followDriverMode && (isEnCamino || delivery.status == DeliveryStatus.enTienda);
 
     final distMeters =
         controller.activeDistanceMeters ??
@@ -341,19 +387,26 @@ class _ActiveMapScreenState extends State<ActiveMapScreen>
 
     return Stack(
       children: [
-        // 1. Mapa MapTiler Dark con inclinación 3D en 3ra persona al ir en camino
+        // 1. Mapa MapTiler Dark con inclinación 3D en 3ra persona (estructura estable sin desmontar FlutterMap)
         Positioned.fill(
           child: ClipRect(
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(end: isThirdPersonNav ? 1.0 : 0.0),
-              duration: const Duration(milliseconds: 420),
+              duration: const Duration(milliseconds: 380),
               curve: Curves.easeOutCubic,
               builder: (context, tilt, child) {
-                if (tilt <= 0.01) return child!;
-                final matrix = Matrix4.identity()
-                  ..setEntry(3, 2, 0.0011)
-                  ..rotateX(-0.34 * tilt)
-                  ..scaleByDouble(1.0 + 0.24 * tilt, 1.0 + 0.24 * tilt, 1.0, 1.0);
+                final matrix = Matrix4.identity();
+                if (tilt > 0.001) {
+                  matrix
+                    ..setEntry(3, 2, 0.00075 * tilt)
+                    ..rotateX(-0.28 * tilt)
+                    ..scaleByDouble(
+                      1.0 + 0.18 * tilt,
+                      1.0 + 0.18 * tilt,
+                      1.0,
+                      1.0,
+                    );
+                }
                 return Transform(
                   alignment: const Alignment(0, 0.45),
                   transform: matrix,
@@ -361,11 +414,14 @@ class _ActiveMapScreenState extends State<ActiveMapScreen>
                 );
               },
               child: FlutterMap(
+                key: _mapKey,
                 mapController: _mapController,
                 options: MapOptions(
                   backgroundColor: kRideryMapBg,
                   initialCenter: driver,
                   initialZoom: isThirdPersonNav ? 17.6 : 16.0,
+                  minZoom: 3.0,
+                  maxZoom: 19.5,
                   onPositionChanged: (_, hasGesture) {
                     if (hasGesture && _followDriverMode) {
                       setState(() => _followDriverMode = false);
@@ -376,6 +432,12 @@ class _ActiveMapScreenState extends State<ActiveMapScreen>
                   TileLayer(
                     urlTemplate: kRideryDarkTileUrl,
                     userAgentPackageName: 'com.klk.klk_delivery',
+                    minZoom: 3,
+                    maxZoom: 19.5,
+                    maxNativeZoom: 19,
+                    keepBuffer: 5,
+                    panBuffer: 2,
+                    evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
                   ),
                   PolylineLayer(polylines: buildRideryPolylines(remaining)),
                   MarkerLayer(

@@ -384,6 +384,8 @@ class _MapPreviewState extends State<_MapPreview> {
                     backgroundColor: kRideryMapBg,
                     initialCenter: fallbackCenter,
                     initialZoom: 13.5,
+                    minZoom: 3.0,
+                    maxZoom: 19.5,
                     interactionOptions: const InteractionOptions(
                       flags: InteractiveFlag.none,
                     ),
@@ -404,6 +406,12 @@ class _MapPreviewState extends State<_MapPreview> {
                     TileLayer(
                       urlTemplate: kRideryDarkTileUrl,
                       userAgentPackageName: 'com.klk.klk_delivery',
+                      minZoom: 3,
+                      maxZoom: 19.5,
+                      maxNativeZoom: 19,
+                      keepBuffer: 4,
+                      panBuffer: 2,
+                      evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
                     ),
                     PolylineLayer(polylines: buildRideryPolylines(routePoints)),
                     MarkerLayer(
